@@ -18,5 +18,6 @@ dist-win:
 dist-osx:
 	mkdir -p dist
 	SDKROOT=$(SDKROOT) cargo zigbuild --target universal2-apple-darwin -p fluidsim --release
+	mkdir -p osx/FluidSim.app/Contents/MacOS/FluidSim
 	cp target/universal2-apple-darwin/release/fluidsim osx/FluidSim.app/Contents/MacOS/FluidSim
 	zip -r dist/fluidsim-osx-universal.zip osx/FluidSim.app
