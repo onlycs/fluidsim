@@ -45,14 +45,15 @@ impl Default for Settings {
             dtime: 0.002,
 
             gravity: vec3(0.0, -9.8, 0.0),
-            collision_damping: 0.40,
+            collision_damping: 0.2,
 
-            smoothing_radius: 0.40,
-            target_density: 40.0,
+            smoothing_radius: 0.25,
+            target_density: 1023.0,
+            mass: 1.0,
 
-            near_pressure_multiplier: 50.0,
-            pressure_multiplier: 500.0,
-            viscosity_strength: 0.12,
+            pressure_multiplier: 1000.0,
+            near_pressure_multiplier: 20.0,
+            viscosity_strength: 5.0,
 
             interaction_radius: 4.0,
             interaction_strength: 65.0,
@@ -61,9 +62,7 @@ impl Default for Settings {
             box_quat: Quat::IDENTITY,
             num_particles: DEFAULT_PARTICLES.x * DEFAULT_PARTICLES.y * DEFAULT_PARTICLES.z,
             boundary_particles: 0,
-
-            mass: 1.0,
-            particle_radius: 0.05,
+            particle_radius: 0.05, // spacing / 2
             _pad: 0.0,
         }
     }

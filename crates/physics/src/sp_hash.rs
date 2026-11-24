@@ -34,9 +34,21 @@ pub fn pos_to_cell(pos: Vec3, cell_size: f32) -> IVec3 {
 
 /// Hash a cell coordinate to a hash value
 pub fn cell_hash(IVec3 { x, y, z }: IVec3) -> u32 {
-    const P: IVec3 = ivec3(391, 193, 719); // primes
-    let hash = (x * P.x) ^ (y * P.y) ^ (z * P.z);
-    hash as u32
+    (x as u32).wrapping_mul(73_856_093)
+        ^ (y as u32).wrapping_mul(19_349_663)
+        ^ (z as u32).wrapping_mul(83_492_791)
+}
+
+/// True if an earlier neighbour cell (index < n) maps to the same key
+pub fn is_duplicate_key(cell: IVec3, n: usize, key: u32, num_particles: u32) -> bool {
+    let mut j = 0;
+    while j < n {
+        if cell_key(cell + NEIGHBORS[j], num_particles) == key {
+            return true;
+        }
+        j += 1;
+    }
+    false
 }
 
 /// Convert hash to key (modulo num_particles for bucket assignment)

@@ -49,7 +49,7 @@ pub fn density_near(dist: f32, radius: f32) -> f32 {
 // \frac{d}{dr} (h-r)^2 = -2(h-r)
 // \frac{-2(h-r)}{V} = (r-h) * \frac{15}{\pi \times h^5}
 pub fn density_deriv(dist: f32, radius: f32) -> f32 {
-    if dist >= radius || dist == 0.0 {
+    if dist >= radius {
         return 0.0;
     }
 
@@ -58,14 +58,14 @@ pub fn density_deriv(dist: f32, radius: f32) -> f32 {
 }
 
 // \frac{d}{dr} (h-r)^3 = -3(h-r)
-// \frac{-3(h-r)}{V} = (r-h) * \frac{45}{\pi \times h^6}
+// \frac{-3(h-r)}{V} = -(h-r) * \frac{45}{\pi \times h^6}
 pub fn ndensity_deriv(dist: f32, radius: f32) -> f32 {
-    if dist >= radius || dist == 0.0 {
+    if dist >= radius {
         return 0.0;
     }
 
     const SCALE: f32 = 45.0 / f32::consts::PI;
-    (dist - radius).powi(2) * (SCALE / radius.powi(6))
+    -(radius - dist).powi(2) * (SCALE / radius.powi(6))
 }
 
 // \int_0^{2\pi}

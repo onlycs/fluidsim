@@ -5,21 +5,10 @@ use core::f32;
 
 use gpu_shared::{ARRAY_LEN, Globals, MouseState, Primitive, SCALE, Settings};
 use spirv_std::{
-    glam::{UVec3, Vec2, Vec3, Vec4, vec2, vec3, vec4},
+    glam::{UVec3, Vec2, Vec3, Vec4, uvec3, vec2, vec3, vec4},
     num_traits::Float,
     spirv,
 };
-
-fn q_rsqrt(value: f32) -> f32 {
-    let x2 = value * 0.5;
-    let mut y = value;
-    let i = y.to_bits();
-    let i = 0x5f3759df - (i >> 1);
-    y = f32::from_bits(i);
-    y = y * (1.5 - (x2 * y * y));
-
-    y
-}
 
 // WEBGPU 3d
 // +X == RIGHT
@@ -128,10 +117,7 @@ pub fn external_forces(
     let force = gravity;
 
     velocities[idx] += (force * settings.dtime).extend(0.0);
-
-    // Predict position immediately (combined pass)
-    const LOOKAHEAD: f32 = 3.0 / 165.0;
-    predictions[idx] = positions[idx] + velocities[idx] * LOOKAHEAD;
+    predictions[idx] = positions[idx] + velocities[idx] * settings.dtime;
 }
 
 #[spirv(compute(threads(256)))]
@@ -207,9 +193,13 @@ pub fn update_densities(
     let mut near_density = 0.0;
 
     for neighbor_id in 0..sp_hash::NEIGHBORS.len() {
-        let other_cell = cell + sp_hash::NEIGHBORS[neighbor_id];
-        let hash = sp_hash::cell_hash(other_cell);
-        let key = sp_hash::key_from_hash(hash, settings.num_particles);
+        let key = sp_hash::cell_key(
+            cell + sp_hash::NEIGHBORS[neighbor_id],
+            settings.num_particles,
+        );
+        if sp_hash::is_duplicate_key(cell, neighbor_id, key, settings.num_particles) {
+            continue;
+        }
         let start = starts[key as usize];
 
         for i in start..settings.num_particles {
@@ -229,17 +219,6 @@ pub fn update_densities(
             }
 
             let dist = dist_sq.sqrt();
-
-            if dist < 0.5 * settings.particle_radius {
-                let rng_x = ((id as f32) * 12.9898).sin() * 43758.54;
-                let rng_x = rng_x - rng_x.floor();
-                let rng_y = ((id as f32) * 78.233).sin() * 43758.54;
-                let rng_y = rng_y - rng_y.floor();
-                let rng_z = ((id as f32) * 45.164).sin() * 43758.54;
-                let rng_z = rng_z - rng_z.floor();
-                let random_offset = vec3(rng_x - 0.5, rng_y - 0.5, rng_z - 0.5) * 0.02;
-                predictions[idx] += random_offset.extend(0.0);
-            }
 
             let influence = curves::density(dist, settings.smoothing_radius);
             let near_influence = curves::density_near(dist, settings.smoothing_radius);
@@ -292,9 +271,13 @@ pub fn pressure_force(
     let mut force = Vec3::ZERO;
 
     for neighbor_id in 0..sp_hash::NEIGHBORS.len() {
-        let other_cell = cell + sp_hash::NEIGHBORS[neighbor_id];
-        let hash = sp_hash::cell_hash(other_cell);
-        let key = sp_hash::key_from_hash(hash, settings.num_particles);
+        let key = sp_hash::cell_key(
+            cell + sp_hash::NEIGHBORS[neighbor_id],
+            settings.num_particles,
+        );
+        if sp_hash::is_duplicate_key(cell, neighbor_id, key, settings.num_particles) {
+            continue;
+        }
         let start = starts[key as usize];
 
         for search_id in start..settings.num_particles {
@@ -315,13 +298,24 @@ pub fn pressure_force(
             let offset = predictions[other_idx].truncate() - this_position;
             let dist_sq = offset.dot(offset);
 
-            if dist_sq > smoothing_radius_sq || dist_sq < f32::EPSILON {
+            if dist_sq > smoothing_radius_sq {
                 continue;
             }
 
-            let inv_dist = q_rsqrt(dist_sq);
-            let dist = 1.0 / inv_dist;
-            let dir = offset * inv_dist;
+            let (dist, dir) = if dist_sq > 1e-12 {
+                let dist = dist_sq.sqrt();
+                (dist, offset / dist)
+            } else {
+                let (a, b) = (id, other_id);
+                let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+                let h = lo.wrapping_mul(0x9e37_79b1) ^ hi.wrapping_mul(0x85eb_ca77);
+                let uv = uvec3(h & 0x3ff, (h >> 10) & 0x3ff, (h >> 20) & 0x3ff);
+                let v = uv.as_vec3() / 1023.0 - 0.5;
+                let d = (v + vec3(1e-4, 0.0, 0.0)).normalize();
+                let dir = if a < b { d } else { -d };
+
+                (0.0, dir)
+            };
 
             let other_is_boundary = other_id < settings.boundary_particles;
 
@@ -387,12 +381,17 @@ pub fn viscosity(
     let position = predictions[idx].truncate();
     let cell = sp_hash::pos_to_cell(position, settings.smoothing_radius);
     let smoothing_radius_sq = settings.smoothing_radius * settings.smoothing_radius;
+    let this_vel = velocities[idx].truncate();
     let mut force = Vec3::ZERO;
 
     for neighbor_id in 0..sp_hash::NEIGHBORS.len() {
-        let other_cell = cell + sp_hash::NEIGHBORS[neighbor_id];
-        let hash = sp_hash::cell_hash(other_cell);
-        let key = sp_hash::key_from_hash(hash, settings.num_particles);
+        let key = sp_hash::cell_key(
+            cell + sp_hash::NEIGHBORS[neighbor_id],
+            settings.num_particles,
+        );
+        if sp_hash::is_duplicate_key(cell, neighbor_id, key, settings.num_particles) {
+            continue;
+        }
         let start = starts[key as usize];
 
         for i in start..settings.num_particles {
@@ -424,11 +423,15 @@ pub fn viscosity(
                 velocities[other_idx].truncate()
             };
 
-            force += (other_velocity - velocities[idx].truncate()) * influence;
+            force += (other_velocity - this_vel) * influence;
         }
     }
 
-    velocities[idx] += (force * settings.viscosity_strength * settings.dtime).extend(0.0);
+    velocities[idx] += (force
+        * (settings.mass / settings.target_density)
+        * settings.viscosity_strength
+        * settings.dtime)
+        .extend(0.0);
 }
 
 #[spirv(compute(threads(256)))]
