@@ -4,11 +4,11 @@
 
 ### Windows
 
-Grab a release binary from the [releases page](https://github.com/onlycs/fluidsim/releases). Tested on a Windows 10 KVM.
+Grab a release binary from the [releases page](https://codeberg.org/tendulkar/fluidsim/releases). Tested on a Windows 10 KVM.
 
 ### MacOS
 
-Download and extract the provided zip from the [releases page](https://github.com/onlycs/fluidsim/releases). Open a terminal and run
+Download and extract the provided zip from the [releases page](https://codeberg.org/tendulkar/fluidsim/releases). Open a terminal and run
 
 ```bash
 xattr -cr /path/to/FluidSim.app # replace with the actual location of the app, probably something like ~/Downloads/FluidSim.app
@@ -18,7 +18,7 @@ to remove the quarantine attribute. You should then be able to double-click on i
 
 ### Linux
 
-A release binary is available from the [releases page](https://github.com/onlycs/fluidsim/releases). Make sure the following are available somewhere
+A release binary is available from the [releases page](https://codeberg.org/tendulkar/fluidsim/releases). Make sure the following are available somewhere
 
 - `glibc` 2.39 or later
 - `libwayland` and friends
